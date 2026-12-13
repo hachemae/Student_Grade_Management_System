@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Grade Management System</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-wrapper">
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <img src="/assets/logo.svg" alt="Logo" class="sidebar-logo" />
+          <div class="sidebar-brand">
+            <div class="sidebar-brand-title">Grade Manager</div>
+            <div class="sidebar-brand-sub">Academic System</div>
+          </div>
+          <button id="sidebarToggle" class="sidebar-toggle" title="Expand or collapse sidebar">
+            <img src="/assets/icons/panel-left-open.svg" width="15" height="15" alt="" />
+          </button>
+        </div>
+
+        <nav class="sidebar-nav">
+          <input id="sidebarSearch" type="text" class="sidebar-search" />
+          <div class="sidebar-section-label">NAVIGATION</div>
+
+          <button class="nav-item active" data-page="dashboard" title="Dashboard">
+            <img class="nav-icon" src="/assets/icons/layout-dashboard.svg" alt="" />
+            <span class="nav-label">Dashboard</span>
+          </button>
+          <button class="nav-item" data-page="students" title="Students">
+            <img class="nav-icon" src="/assets/icons/users.svg" alt="" />
+            <span class="nav-label">Students</span>
+          </button>
+          <button class="nav-item" data-page="subjects" title="Subjects">
+            <img class="nav-icon" src="/assets/icons/book-open.svg" alt="" />
+            <span class="nav-label">Subjects</span>
+          </button>
+          <button class="nav-item" data-page="grades" title="Grade Management">
+            <img class="nav-icon" src="/assets/icons/clipboard-list.svg" alt="" />
+            <span class="nav-label">Grade Management</span>
+          </button>
+          <button class="nav-item" data-page="reports" title="Reports & Records">
+            <img class="nav-icon" src="/assets/icons/bar-chart-3.svg" alt="" />
+            <span class="nav-label">Reports & Records</span>
+          </button>
+
+          <div style="flex:1"></div>
+          <div class="sidebar-divider"></div>
+
+          <button class="nav-item" data-page="settings" title="Settings">
+            <img class="nav-icon" src="/assets/icons/settings.svg" alt="" />
+            <span class="nav-label">Settings</span>
+          </button>
+
+          <button id="sidebarLevelCard" class="sidebar-level-card">
+            <img src="/assets/icons/graduation-cap.svg" width="16" height="16" alt="" />
+            <span id="sidebarLevelText">College • 1.00–5.00</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">SGMS v1.0.0</div>
+      </aside>
+    </div>
+
+    <main class="main-area" id="mainArea"></main>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal" id="modalBox"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
