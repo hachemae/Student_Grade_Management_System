@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "student-grade-management"
 version = "1.0.0"
 description = "Professional Student Grade Management System"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 authors = [
     {name = "SGMS Development Team"}
 ]
@@ -57,3 +57,6 @@ markers = [
     "integration: Integration tests",
     "gui: GUI tests",
 ]
+
+[tool.vercel]
+entrypoint = "web_app:app"

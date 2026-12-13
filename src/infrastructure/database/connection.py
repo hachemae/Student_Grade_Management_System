@@ -1,5 +1,7 @@
 """Database connection and session management"""
 
+import os
+import tempfile
 from pathlib import Path
 from typing import Generator
 from contextlib import contextmanager
@@ -34,8 +36,11 @@ class DatabaseManager:
             )
         else:
             if db_path is None:
-                data_dir = Path(DATA_DIR)
-                data_dir.mkdir(exist_ok=True)
+                if os.environ.get("VERCEL"):
+                    data_dir = Path(tempfile.gettempdir())
+                else:
+                    data_dir = Path(DATA_DIR)
+                    data_dir.mkdir(exist_ok=True)
                 db_path = str(data_dir / DEFAULT_DB_NAME)
 
             self.db_path = Path(db_path)
