@@ -1,10 +1,12 @@
 """Database connection and session management"""
 
 import os
+import ssl
 import tempfile
 from pathlib import Path
 from typing import Generator
 from contextlib import contextmanager
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
@@ -35,30 +37,56 @@ class DatabaseManager:
                 echo=False,
             )
         else:
-            if db_path is None:
-                if os.environ.get("VERCEL"):
-                    data_dir = Path(tempfile.gettempdir())
-                else:
-                    data_dir = Path(DATA_DIR)
-                    data_dir.mkdir(exist_ok=True)
-                db_path = str(data_dir / DEFAULT_DB_NAME)
+            env_db_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+            if env_db_url and db_path is None:
+                if env_db_url.startswith("postgres://"):
+                    env_db_url = env_db_url.replace("postgres://", "postgresql+pg8000://", 1)
+                elif env_db_url.startswith("postgresql://"):
+                    env_db_url = env_db_url.replace("postgresql://", "postgresql+pg8000://", 1)
 
-            self.db_path = Path(db_path)
-            self.db_url = f"sqlite:///{self.db_path}"
+                parsed = urlparse(env_db_url)
+                query_params = dict(parse_qsl(parsed.query))
+                sslmode = query_params.pop("sslmode", None)
+                query_params.pop("channel_binding", None)
+                clean_url = urlunparse(parsed._replace(query=urlencode(query_params)))
 
-            self.engine = create_engine(
-                self.db_url,
-                connect_args={"check_same_thread": False, "timeout": DB_TIMEOUT},
-                poolclass=NullPool,
-                echo=False,
-            )
+                connect_args = {}
+                if sslmode and sslmode != "disable":
+                    connect_args["ssl_context"] = ssl.create_default_context()
+
+                self.db_url = clean_url
+                self.engine = create_engine(
+                    self.db_url,
+                    connect_args=connect_args,
+                    pool_pre_ping=True,
+                    echo=False,
+                )
+            else:
+                if db_path is None:
+                    if os.environ.get("VERCEL"):
+                        data_dir = Path(tempfile.gettempdir())
+                    else:
+                        data_dir = Path(DATA_DIR)
+                        data_dir.mkdir(exist_ok=True)
+                    db_path = str(data_dir / DEFAULT_DB_NAME)
+
+                self.db_path = Path(db_path)
+                self.db_url = f"sqlite:///{self.db_path}"
+
+                self.engine = create_engine(
+                    self.db_url,
+                    connect_args={"check_same_thread": False, "timeout": DB_TIMEOUT},
+                    poolclass=NullPool,
+                    echo=False,
+                )
 
         # Enable foreign keys for SQLite
-        @event.listens_for(Engine, "connect")
-        def set_sqlite_pragma(dbapi_conn, connection_record):
-            cursor = dbapi_conn.cursor()
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.close()
+        if self.db_url.startswith("sqlite"):
+            @event.listens_for(Engine, "connect")
+            def set_sqlite_pragma(dbapi_conn, connection_record):
+                cursor = dbapi_conn.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
 
         self.SessionLocal = sessionmaker(
             autocommit=False,

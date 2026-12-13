@@ -24,8 +24,17 @@ app = Flask(
     static_folder=str(BASE_DIR / "src" / "web" / "static"),
 )
 
-# Initialize SQLite database on import (works for both `python web_app.py` and gunicorn)
+# Initialize database on import (works for both `python web_app.py` and gunicorn)
 initialize_database()
+
+
+@app.after_request
+def add_no_cache_headers(response):
+    """Prevent browser/CDN caching on dynamic API endpoints."""
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 def _serialize_config(cfg):

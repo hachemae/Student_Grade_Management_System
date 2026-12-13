@@ -50,7 +50,13 @@ class AcademicTermModel(Base):
     # Constraints
     __table_args__ = (
         CheckConstraint("end_date > start_date", name="check_term_dates"),
-        Index("idx_active_term", "is_active", unique=True, sqlite_where=text("is_active = 1")),
+        Index(
+            "idx_active_term",
+            "is_active",
+            unique=True,
+            sqlite_where=text("is_active = 1"),
+            postgresql_where=text("is_active = true"),
+        ),
     )
 
 
@@ -237,7 +243,13 @@ class GradingConfigurationModel(Base):
         ),
         CheckConstraint("rounding_precision >= 0 AND rounding_precision <= 4", name="check_precision"),
         CheckConstraint("grade_increment > 0", name="check_increment"),
-        Index("idx_active_config", "is_active", unique=True, sqlite_where=text("is_active = 1")),
+        Index(
+            "idx_active_config",
+            "is_active",
+            unique=True,
+            sqlite_where=text("is_active = 1"),
+            postgresql_where=text("is_active = true"),
+        ),
     )
 
 
