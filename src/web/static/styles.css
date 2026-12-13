@@ -350,6 +350,18 @@ body {
   gap: 16px;
 }
 
+.two-col-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.search-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 340px;
+}
+
 .section-title {
   font-size: 15px;
   font-weight: 600;
@@ -603,5 +615,141 @@ tbody tr:hover {
 
 @media (max-width: 960px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .two-col { grid-template-columns: 1fr; }
+  .two-col, .two-col-equal { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .app-shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    width: 100%;
+  }
+
+  .sidebar-wrapper {
+    padding: 10px 10px 0 10px;
+    width: 100%;
+  }
+
+  .sidebar,
+  .sidebar.expanded {
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+  }
+
+  .sidebar-logo,
+  .sidebar-brand {
+    display: block;
+  }
+
+  .sidebar-toggle {
+    margin: 0;
+  }
+
+  .sidebar-nav {
+    display: none;
+    padding: 8px 12px 12px;
+  }
+
+  .sidebar.expanded .sidebar-nav {
+    display: flex;
+  }
+
+  .sidebar.expanded .nav-item .nav-label {
+    display: inline;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .main-area {
+    overflow: visible;
+    width: 100%;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .header-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .page-body {
+    padding: 14px 12px 24px;
+    gap: 14px;
+    overflow: visible;
+  }
+
+  .surface-card {
+    padding: 14px;
+  }
+
+  .toolbar {
+    gap: 8px;
+  }
+
+  .toolbar .search-input,
+  .toolbar select {
+    flex: 1 1 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .toolbar-spacer {
+    display: none;
+  }
+
+  .toolbar .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  th, td {
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+
+  .modal {
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
 }

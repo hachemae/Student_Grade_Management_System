@@ -54,7 +54,11 @@ sidebarSearch.addEventListener("input", () => {
 
 document.querySelectorAll(".nav-item").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (!sidebar.classList.contains("expanded")) {
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    if (isMobile) {
+      state.pinned = false;
+      setSidebarExpanded(false);
+    } else if (!sidebar.classList.contains("expanded")) {
       state.pinned = false;
       setSidebarExpanded(true);
     }
@@ -63,6 +67,9 @@ document.querySelectorAll(".nav-item").forEach((btn) => {
 });
 
 document.getElementById("sidebarLevelCard").addEventListener("click", () => {
+  if (window.matchMedia("(max-width: 768px)").matches) {
+    setSidebarExpanded(false);
+  }
   navigateTo("settings");
 });
 
@@ -229,7 +236,7 @@ async function renderStudents() {
     <div class="page-body">
       <div class="surface-card">
         <div class="toolbar">
-          <input id="stuSearch" type="text" style="min-width:240px" />
+          <input id="stuSearch" type="text" class="search-input" />
           <select id="stuStatusFilter">
             <option value="">All Statuses</option>
             <option value="ACTIVE">Active</option>
@@ -390,7 +397,7 @@ async function renderSubjects() {
     <div class="page-body">
       <div class="surface-card">
         <div class="toolbar">
-          <input id="subjSearch" type="text" style="min-width:240px" />
+          <input id="subjSearch" type="text" class="search-input" />
           <span class="toolbar-spacer"></span>
           <button class="btn btn-secondary" id="btnEditSubj" disabled>Edit</button>
           <button class="btn btn-danger" id="btnDelSubj" disabled>Delete</button>
@@ -500,7 +507,7 @@ async function renderGrades() {
     <div class="page-body">
       <div class="surface-card">
         <div class="toolbar">
-          <input id="gradeSearch" type="text" style="min-width:220px" />
+          <input id="gradeSearch" type="text" class="search-input" />
           <select id="gradeSubjFilter">
             <option value="">All Subjects</option>
             ${subjects.map((s) => `<option value="${s.code}">${s.code} — ${s.name}</option>`).join("")}
@@ -710,7 +717,7 @@ async function renderSettings() {
       </div>
     </div>
     <div class="page-body">
-      <div class="two-col" style="grid-template-columns:1fr 1fr">
+      <div class="two-col-equal">
         <div class="surface-card">
           <div class="section-title">Education Level & Grading System</div>
           <div class="muted">Changing the education level automatically updates grade entry bounds, pass/fail rules, GWA calculations, and reports.</div>
