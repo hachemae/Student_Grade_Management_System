@@ -12,8 +12,15 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 from src.application.grading_service import GradingService, describe_grade
 from src.application.student_service import StudentService
 from src.application.subject_service import SubjectService
-from src.common.exceptions import DuplicateError, NotFoundError, ValidationError
+from src.common.exceptions import DatabaseError, DuplicateError, NotFoundError, ValidationError
 from src.infrastructure.database.connection import get_db_manager, initialize_database
+from src.infrastructure.database.models import (
+    AssessmentModel,
+    GradeModel,
+    GradingConfigurationModel,
+    StudentModel,
+    SubjectModel,
+)
 
 BASE_DIR = Path(__file__).parent
 ASSETS_DIR = BASE_DIR / "src" / "presentation" / "assets"
@@ -62,6 +69,131 @@ def index():
 def serve_assets(filename: str):
     """Serve the shared SVG logo and Lucide icons."""
     return send_from_directory(str(ASSETS_DIR), filename)
+
+
+IS_EPHEMERAL_SERVER = bool(os.environ.get("VERCEL")) and not bool(
+    os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+)
+
+
+def _export_full_state(session) -> dict:
+    """Serialize all students, subjects, grades, and active config."""
+    students = StudentService(session).get_all_students()
+    subjects = SubjectService(session).get_all_subjects()
+    grading_svc = GradingService(session)
+    active_cfg = grading_svc.get_active_config()
+    grades = session.query(GradeModel).all()
+    subj_code_by_id = {sb.id: sb.code for sb in subjects}
+    stu_num_by_id = {st.id: st.student_id_num for st in students}
+
+    return {
+        "ephemeral": IS_EPHEMERAL_SERVER,
+        "active_config_name": active_cfg.name,
+        "passing_grade": str(active_cfg.passing_grade),
+        "conditional_grade": str(active_cfg.conditional_grade) if active_cfg.conditional_grade is not None else None,
+        "students": [
+            {
+                "student_id_num": s.student_id_num,
+                "first_name": s.first_name,
+                "last_name": s.last_name,
+                "course": s.course,
+                "year_level": s.year_level,
+                "status": s.status,
+            }
+            for s in students
+        ],
+        "subjects": [
+            {
+                "code": sb.code,
+                "name": sb.name,
+                "credits": str(sb.credits),
+            }
+            for sb in subjects
+        ],
+        "grades": [
+            {
+                "student_id_num": stu_num_by_id.get(g.student_id),
+                "subject_code": subj_code_by_id.get(g.subject_id),
+                "grade_value": str(g.grade_value) if g.grade_value is not None else None,
+                "notes": g.notes,
+            }
+            for g in grades
+            if g.student_id in stu_num_by_id and g.subject_id in subj_code_by_id
+        ],
+    }
+
+
+@app.route("/api/state", methods=["GET"])
+def api_get_state():
+    """Return full database snapshot and whether storage is ephemeral."""
+    with get_db_manager().session_scope() as session:
+        return jsonify(_export_full_state(session))
+
+
+@app.route("/api/state", methods=["POST"])
+def api_restore_state():
+    """Restore snapshot into an ephemeral serverless instance."""
+    data = request.get_json(force=True) or {}
+    with get_db_manager().session_scope() as session:
+        is_empty = session.query(StudentModel).count() == 0 and session.query(SubjectModel).count() == 0
+        if not is_empty:
+            if not (IS_EPHEMERAL_SERVER and data.get("force")):
+                return jsonify(_export_full_state(session))
+            # Replace partial stale state on ephemeral container with latest client snapshot
+            session.query(GradeModel).delete()
+            session.query(AssessmentModel).delete()
+            session.query(SubjectModel).delete()
+            session.query(StudentModel).delete()
+            session.flush()
+
+        subj_svc = SubjectService(session)
+        stu_svc = StudentService(session)
+        grad_svc = GradingService(session)
+
+        # Restore active grading config
+        cfg_name = data.get("active_config_name")
+        if cfg_name:
+            for c in grad_svc.get_all_configs():
+                if c.name == cfg_name:
+                    grad_svc.set_active_config(c.id)
+                    if data.get("passing_grade"):
+                        cond = Decimal(str(data["conditional_grade"])) if data.get("conditional_grade") else None
+                        grad_svc.update_passing_grade(c.id, Decimal(str(data["passing_grade"])), cond)
+                    break
+
+        subj_by_code = {}
+        for sb in data.get("subjects", []):
+            created = subj_svc.create_subject(sb["code"], sb["name"], Decimal(str(sb["credits"])))
+            subj_by_code[created.code] = created.id
+
+        stu_by_num = {}
+        for st in data.get("students", []):
+            created = stu_svc.create_student(
+                student_id_num=st["student_id_num"],
+                first_name=st["first_name"],
+                last_name=st["last_name"],
+                course=st.get("course"),
+                year_level=st.get("year_level"),
+                status=st.get("status", "ACTIVE"),
+            )
+            stu_by_num[created.student_id_num] = created.id
+
+        ungraded_by_stu = {}
+        for g in data.get("grades", []):
+            sid = stu_by_num.get(g.get("student_id_num"))
+            sbid = subj_by_code.get(g.get("subject_code"))
+            if not sid or not sbid:
+                continue
+            if g.get("grade_value") is not None:
+                grad_svc.upsert_grade(sid, sbid, Decimal(str(g["grade_value"])), g.get("notes"))
+            else:
+                ungraded_by_stu.setdefault(sid, []).append(sbid)
+
+        for sid, sbids in ungraded_by_stu.items():
+            existing = grad_svc.get_student_registered_subject_ids(sid)
+            grad_svc.set_student_subjects(sid, list(set(existing) | set(sbids)))
+
+        return jsonify(_export_full_state(session))
 
 
 @app.route("/api/dashboard", methods=["GET"])
@@ -281,7 +413,7 @@ def api_upsert_grade():
                 data.get("notes"),
             )
         return jsonify({"id": grade.id}), 201
-    except (ValidationError, KeyError, ValueError, InvalidOperation) as e:
+    except (ValidationError, DatabaseError, KeyError, ValueError, InvalidOperation) as e:
         return jsonify({"error": str(e)}), 400
 
 

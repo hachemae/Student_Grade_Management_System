@@ -106,6 +106,47 @@ modalBackdrop.addEventListener("click", (e) => {
   if (e.target === modalBackdrop) closeModal();
 });
 
+const STORAGE_KEY = "sgms_backup_v1";
+
+async function ensureServerHydrated() {
+  try {
+    const srv = await api("/api/state");
+    if (!srv.ephemeral) return;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    const hasSaved =
+      (saved.students && saved.students.length) ||
+      (saved.subjects && saved.subjects.length) ||
+      (saved.grades && saved.grades.length);
+    if (!hasSaved) return;
+
+    const mismatch =
+      srv.students.length !== (saved.students || []).length ||
+      srv.subjects.length !== (saved.subjects || []).length ||
+      srv.grades.length !== (saved.grades || []).length ||
+      srv.active_config_name !== saved.active_config_name;
+
+    if (mismatch) {
+      await api("/api/state", {
+        method: "POST",
+        body: JSON.stringify({ ...saved, force: true }),
+      });
+    }
+  } catch (e) {
+    console.warn("State hydration skipped:", e);
+  }
+}
+
+async function persistBackup() {
+  try {
+    const snapshot = await api("/api/state");
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  } catch (e) {
+    console.warn("Backup skipped:", e);
+  }
+}
+
 async function syncLevelBadge() {
   const cfgs = await api("/api/settings");
   const active = cfgs.find((c) => c.is_active) || cfgs[0];
@@ -115,6 +156,7 @@ async function syncLevelBadge() {
 }
 
 async function renderPage() {
+  await ensureServerHydrated();
   await syncLevelBadge();
   if (state.page === "dashboard") return renderDashboard();
   if (state.page === "students") return renderStudents();
@@ -307,7 +349,9 @@ async function renderStudents() {
     const stu = students.find((x) => x.id === state.selectedStudentId);
     if (!stu) return;
     if (!confirm(`Delete student ${stu.student_id_num} - ${stu.first_name} ${stu.last_name}?`)) return;
+    await ensureServerHydrated();
     await api(`/api/students/${stu.id}`, { method: "DELETE" });
+    await persistBackup();
     renderStudents();
   };
 }
@@ -366,11 +410,13 @@ async function openStudentModal(student = null, subjects = null) {
       subject_ids,
     };
     try {
+      await ensureServerHydrated();
       if (student) {
         await api(`/api/students/${student.id}`, { method: "PUT", body: JSON.stringify(payload) });
       } else {
         await api("/api/students", { method: "POST", body: JSON.stringify(payload) });
       }
+      await persistBackup();
       closeModal();
       renderPage();
     } catch (e) {
@@ -443,7 +489,9 @@ async function renderSubjects() {
   document.getElementById("btnDelSubj").onclick = async () => {
     const s = subjects.find((x) => x.id === state.selectedSubjectId);
     if (!s || !confirm(`Delete subject ${s.code} - ${s.name}?`)) return;
+    await ensureServerHydrated();
     await api(`/api/subjects/${s.id}`, { method: "DELETE" });
+    await persistBackup();
     renderSubjects();
   };
 }
@@ -473,8 +521,10 @@ function openSubjectModal(subj = null) {
       credits: document.getElementById("fSubjCredits").value,
     };
     try {
+      await ensureServerHydrated();
       if (subj) await api(`/api/subjects/${subj.id}`, { method: "PUT", body: JSON.stringify(payload) });
       else await api("/api/subjects", { method: "POST", body: JSON.stringify(payload) });
+      await persistBackup();
       closeModal();
       renderSubjects();
     } catch (e) {
@@ -564,7 +614,9 @@ async function renderGrades() {
   document.getElementById("btnDelGrade").onclick = async () => {
     const g = grades.find((x) => x.id === state.selectedGradeId);
     if (!g || !confirm(`Delete grade ${g.grade_value} for ${g.student_name} in ${g.subject_code}?`)) return;
+    await ensureServerHydrated();
     await api(`/api/grades/${g.id}`, { method: "DELETE" });
+    await persistBackup();
     renderGrades();
   };
 }
@@ -614,6 +666,7 @@ function openGradeModal(students, subjects, cfg, existing = null) {
   document.getElementById("mSave").onclick = async () => {
     const err = document.getElementById("gradeErr");
     try {
+      await ensureServerHydrated();
       await api("/api/grades", {
         method: "POST",
         body: JSON.stringify({
@@ -623,6 +676,7 @@ function openGradeModal(students, subjects, cfg, existing = null) {
           notes: document.getElementById("gNotes").value.trim(),
         }),
       });
+      await persistBackup();
       closeModal();
       renderGrades();
     } catch (e) {
@@ -750,10 +804,12 @@ async function renderSettings() {
   `;
 
   document.getElementById("setLevel").onchange = async (e) => {
+    await ensureServerHydrated();
     await api("/api/settings/activate", {
       method: "POST",
       body: JSON.stringify({ config_id: Number(e.target.value) }),
     });
+    await persistBackup();
     renderSettings();
     syncLevelBadge();
   };
@@ -764,7 +820,9 @@ async function renderSettings() {
       passing_grade: document.getElementById("setPassing").value,
       conditional_grade: isCollege ? document.getElementById("setCond").value : null,
     };
+    await ensureServerHydrated();
     await api("/api/settings/thresholds", { method: "POST", body: JSON.stringify(payload) });
+    await persistBackup();
     alert("Thresholds saved.");
     renderSettings();
   };
