@@ -89,6 +89,13 @@ async function api(url, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Request failed");
+  if (data && data.state) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.state));
+    } catch (e) {
+      console.warn("Backup write skipped:", e);
+    }
+  }
   return data;
 }
 
@@ -138,10 +145,14 @@ async function ensureServerHydrated() {
   }
 }
 
-async function persistBackup() {
+async function persistBackup(snapshot = null) {
   try {
-    const snapshot = await api("/api/state");
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    if (snapshot) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      return;
+    }
+    const srv = await api("/api/state");
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(srv));
   } catch (e) {
     console.warn("Backup skipped:", e);
   }
@@ -351,7 +362,6 @@ async function renderStudents() {
     if (!confirm(`Delete student ${stu.student_id_num} - ${stu.first_name} ${stu.last_name}?`)) return;
     await ensureServerHydrated();
     await api(`/api/students/${stu.id}`, { method: "DELETE" });
-    await persistBackup();
     renderStudents();
   };
 }
@@ -416,7 +426,6 @@ async function openStudentModal(student = null, subjects = null) {
       } else {
         await api("/api/students", { method: "POST", body: JSON.stringify(payload) });
       }
-      await persistBackup();
       closeModal();
       renderPage();
     } catch (e) {
@@ -491,7 +500,6 @@ async function renderSubjects() {
     if (!s || !confirm(`Delete subject ${s.code} - ${s.name}?`)) return;
     await ensureServerHydrated();
     await api(`/api/subjects/${s.id}`, { method: "DELETE" });
-    await persistBackup();
     renderSubjects();
   };
 }
@@ -524,7 +532,6 @@ function openSubjectModal(subj = null) {
       await ensureServerHydrated();
       if (subj) await api(`/api/subjects/${subj.id}`, { method: "PUT", body: JSON.stringify(payload) });
       else await api("/api/subjects", { method: "POST", body: JSON.stringify(payload) });
-      await persistBackup();
       closeModal();
       renderSubjects();
     } catch (e) {
@@ -616,7 +623,6 @@ async function renderGrades() {
     if (!g || !confirm(`Delete grade ${g.grade_value} for ${g.student_name} in ${g.subject_code}?`)) return;
     await ensureServerHydrated();
     await api(`/api/grades/${g.id}`, { method: "DELETE" });
-    await persistBackup();
     renderGrades();
   };
 }
@@ -676,7 +682,6 @@ function openGradeModal(students, subjects, cfg, existing = null) {
           notes: document.getElementById("gNotes").value.trim(),
         }),
       });
-      await persistBackup();
       closeModal();
       renderGrades();
     } catch (e) {
@@ -809,7 +814,6 @@ async function renderSettings() {
       method: "POST",
       body: JSON.stringify({ config_id: Number(e.target.value) }),
     });
-    await persistBackup();
     renderSettings();
     syncLevelBadge();
   };
@@ -822,7 +826,6 @@ async function renderSettings() {
     };
     await ensureServerHydrated();
     await api("/api/settings/thresholds", { method: "POST", body: JSON.stringify(payload) });
-    await persistBackup();
     alert("Thresholds saved.");
     renderSettings();
   };

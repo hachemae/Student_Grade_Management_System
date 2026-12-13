@@ -421,10 +421,16 @@ body {
   border-color: #FCA5A5;
 }
 
-.btn-danger:hover:not(:disabled) {
+.btn-danger:hover:not(:disabled),
+.btn-danger:active:not(:disabled) {
   background: var(--danger);
   color: #fff;
   border-color: var(--danger);
+}
+
+.btn-danger:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
 }
 
 /* Toolbar & Inputs */

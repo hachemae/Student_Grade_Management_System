@@ -282,7 +282,8 @@ def api_create_student():
                 GradingService(session).set_student_subjects(
                     student.id, [int(x) for x in data["subject_ids"]]
                 )
-        return jsonify({"id": student.id}), 201
+            state = _export_full_state(session)
+        return jsonify({"id": student.id, "state": state}), 201
     except (ValidationError, DuplicateError) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -305,7 +306,8 @@ def api_update_student(student_id: int):
             GradingService(session).set_student_subjects(
                 student_id, [int(x) for x in data.get("subject_ids", [])]
             )
-        return jsonify({"ok": True})
+            state = _export_full_state(session)
+        return jsonify({"ok": True, "state": state})
     except (ValidationError, DuplicateError, NotFoundError) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -314,9 +316,10 @@ def api_update_student(student_id: int):
 def api_delete_student(student_id: int):
     with get_db_manager().session_scope() as session:
         deleted = StudentService(session).delete_student(student_id)
-    if not deleted:
-        return jsonify({"error": "Student not found"}), 404
-    return jsonify({"ok": True})
+        if not deleted:
+            return jsonify({"error": "Student not found"}), 404
+        state = _export_full_state(session)
+    return jsonify({"ok": True, "state": state})
 
 
 @app.route("/api/subjects", methods=["GET"])
@@ -343,7 +346,8 @@ def api_create_subject():
             subj = SubjectService(session).create_subject(
                 data.get("code", ""), data.get("name", ""), credits
             )
-        return jsonify({"id": subj.id}), 201
+            state = _export_full_state(session)
+        return jsonify({"id": subj.id, "state": state}), 201
     except (ValidationError, DuplicateError, InvalidOperation) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -357,7 +361,8 @@ def api_update_subject(subject_id: int):
             SubjectService(session).update_subject(
                 subject_id, data.get("code", ""), data.get("name", ""), credits
             )
-        return jsonify({"ok": True})
+            state = _export_full_state(session)
+        return jsonify({"ok": True, "state": state})
     except (ValidationError, DuplicateError, NotFoundError, InvalidOperation) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -366,9 +371,10 @@ def api_update_subject(subject_id: int):
 def api_delete_subject(subject_id: int):
     with get_db_manager().session_scope() as session:
         deleted = SubjectService(session).delete_subject(subject_id)
-    if not deleted:
-        return jsonify({"error": "Subject not found"}), 404
-    return jsonify({"ok": True})
+        if not deleted:
+            return jsonify({"error": "Subject not found"}), 404
+        state = _export_full_state(session)
+    return jsonify({"ok": True, "state": state})
 
 
 @app.route("/api/grades", methods=["GET"])
@@ -412,7 +418,8 @@ def api_upsert_grade():
                 val,
                 data.get("notes"),
             )
-        return jsonify({"id": grade.id}), 201
+            state = _export_full_state(session)
+        return jsonify({"id": grade.id, "state": state}), 201
     except (ValidationError, DatabaseError, KeyError, ValueError, InvalidOperation) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -421,9 +428,10 @@ def api_upsert_grade():
 def api_delete_grade(grade_id: int):
     with get_db_manager().session_scope() as session:
         deleted = GradingService(session).delete_grade(grade_id)
-    if not deleted:
-        return jsonify({"error": "Grade not found"}), 404
-    return jsonify({"ok": True})
+        if not deleted:
+            return jsonify({"error": "Grade not found"}), 404
+        state = _export_full_state(session)
+    return jsonify({"ok": True, "state": state})
 
 
 @app.route("/api/reports", methods=["GET"])
@@ -547,7 +555,9 @@ def api_activate_setting():
     try:
         with get_db_manager().session_scope() as session:
             cfg = GradingService(session).set_active_config(int(data["config_id"]))
-        return jsonify(_serialize_config(cfg))
+            result = _serialize_config(cfg)
+            result["state"] = _export_full_state(session)
+        return jsonify(result)
     except (NotFoundError, KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
@@ -561,7 +571,9 @@ def api_update_thresholds():
         with get_db_manager().session_scope() as session:
             svc = GradingService(session)
             cfg = svc.update_passing_grade(int(data["config_id"]), passing, cond)
-        return jsonify(_serialize_config(cfg))
+            result = _serialize_config(cfg)
+            result["state"] = _export_full_state(session)
+        return jsonify(result)
     except (ValidationError, NotFoundError, KeyError, ValueError, InvalidOperation) as e:
         return jsonify({"error": str(e)}), 400
 
